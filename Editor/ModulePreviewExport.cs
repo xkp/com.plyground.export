@@ -10,7 +10,9 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public partial class ModuleExporter
 {
@@ -313,12 +315,33 @@ public partial class ModuleExporter
             Directory.CreateDirectory(Path.GetDirectoryName(assetSource));
             var exportedRuntimeSources = Plyground.Preview.Editor.PlygroundPreviewAssetExporter.ExportPrefabsToPath(
                 assetSource, itemPrefabs.Select(value => value.prefab), catalogAssets);
+            string baseSceneSource = null;
+            string baseScene = null;
+            var sceneRuntimeSources = new List<(string path, string typeName)>();
+            if (moduleType == "Game")
+            {
+                baseScene = FindPreviewBaseScene();
+                baseSceneSource = Path.Combine(staging, "base-scene-source", "source.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(baseSceneSource));
+                var sceneSetup = EditorSceneManager.GetSceneManagerSetup();
+                if (Enumerable.Range(0, SceneManager.sceneCount)
+                    .Select(SceneManager.GetSceneAt).Any(scene => scene.isDirty))
+                    throw new InvalidOperationException("Save open scenes before exporting the Preview base scene.");
+                try
+                {
+                    EditorSceneManager.OpenScene(baseScene, OpenSceneMode.Single);
+                    Plyground.Preview.Editor.PlygroundPreviewAssetExporter.ExportSceneToPath(baseSceneSource);
+                    sceneRuntimeSources = Plyground.Preview.Editor.PlygroundPreviewAssetExporter.GetExportedRuntimeSources();
+                }
+                finally { EditorSceneManager.RestoreSceneManagerSetup(sceneSetup); }
+            }
             // Exploratory exports can skip the dependency scan, but every type
             // actually emitted into the asset bundle still needs runtime code.
             var runtimeSources = Environment.GetEnvironmentVariable("PLYGROUND_PREVIEW_ALLOW_APPROXIMATIONS") == "1"
                 ? new List<(string path, string typeName)>()
                 : GetPreviewRuntimeSources(projectRoot, itemPrefabs, catalogAssets);
             runtimeSources.AddRange(exportedRuntimeSources);
+            runtimeSources.AddRange(sceneRuntimeSources);
             var assemblyDefinitions = Directory.GetFiles(Path.Combine(projectRoot, "Assets"), "*.asmdef",
                 SearchOption.AllDirectories).Select(path => new {
                     path,
@@ -430,7 +453,11 @@ public partial class ModuleExporter
             }, true));
             string assetPreprocessor = Path.Combine(toolRoot, "unity-runtime", "src", "preview-module-assets.js");
             if (!File.Exists(assetPreprocessor)) throw new FileNotFoundException("Preview asset preprocessor is missing.", assetPreprocessor);
-            RunPreviewTool("node", assetPreprocessor, assetSource, Path.Combine(preview, "assets"), itemMapPath);
+            if (baseSceneSource == null)
+                RunPreviewTool("node", assetPreprocessor, assetSource, Path.Combine(preview, "assets"), itemMapPath);
+            else
+                RunPreviewTool("node", assetPreprocessor, assetSource, Path.Combine(preview, "assets"),
+                    itemMapPath, baseSceneSource);
             string avatarCalibration = Path.Combine(preview,
                 "animation", "avatar-calibrations.json.gz");
             bool hasAvatarCalibration = Plyground.Preview.Editor.PreviewAvatarCalibrationExporter.Export(
@@ -512,7 +539,8 @@ public partial class ModuleExporter
                 JsonUtility.ToJson(new PreviewSolutionManifest { unityVersion = Application.unityVersion,
                     controller = controllerClass, sources = sources.Distinct().ToArray(),
                     assets = itemPrefabs.Select(value => AssetDatabase.GetAssetPath(value.prefab))
-                        .Concat(catalogAssets.Select(AssetDatabase.GetAssetPath)).Distinct()
+                        .Concat(catalogAssets.Select(AssetDatabase.GetAssetPath))
+                        .Concat(baseScene == null ? Enumerable.Empty<string>() : new[] { baseScene }).Distinct()
                         .Select(path => new PreviewAssetSnapshot { path = path,
                             dependencyHash = AssetDatabase.GetAssetDependencyHash(path).ToString() }).ToArray()
                 }, true));
@@ -554,6 +582,28 @@ public partial class ModuleExporter
             EditorUtility.ClearProgressBar();
             if (Directory.Exists(staging)) Directory.Delete(staging, true);
         }
+    }
+
+    private static string FindPreviewBaseScene()
+    {
+        var scenes = AssetDatabase.FindAssets("t:Scene")
+            .Select(AssetDatabase.GUIDToAssetPath)
+            .Where(path => path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase))
+            .Where(path => {
+                string name = Path.GetFileNameWithoutExtension(path);
+                return name.Equals("MainScene", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("main", StringComparison.OrdinalIgnoreCase);
+            })
+            .OrderBy(path => path.StartsWith("Assets/plyground/", StringComparison.OrdinalIgnoreCase) ? 0
+                : Path.GetFileNameWithoutExtension(path).Equals("MainScene", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+            .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (scenes.Length > 0) return scenes[0];
+        var allScenes = AssetDatabase.FindAssets("t:Scene")
+            .Select(AssetDatabase.GUIDToAssetPath)
+            .Where(path => path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (allScenes.Length == 1) return allScenes[0];
+        throw new InvalidOperationException("Game Preview needs a template scene named MainScene or main.");
     }
 
     private string FindPreviewControllerSource(string projectRoot)

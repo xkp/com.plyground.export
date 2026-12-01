@@ -398,6 +398,7 @@ export async function assemblePreviewScene(projectRoot, project) {
   const renderingLayers = {};
   let qualitySettings = null;
   let renderSettings = null;
+  let baseScene = null;
   let moduleInputBindings = null;
   let buildTags = null;
   const editorModules = [];
@@ -424,6 +425,14 @@ export async function assemblePreviewScene(projectRoot, project) {
     const moduleRoot = resolve(dirname(manifestFile), '..');
     const moduleBundleFile = member(moduleRoot, manifest.assets.bundle);
     const moduleBundle = validateManifest(await json(moduleBundleFile), BUNDLE_FORMAT);
+    if (record.moduleId === build.selectedGame && manifest.moduleType === 'Game'
+      && !moduleBundle.baseScene)
+      throw new Error(`Game module ${manifest.moduleId} needs a re-exported Preview with its base scene`);
+    if (record.moduleId === build.selectedGame && moduleBundle.baseScene) {
+      validateManifest({ ...moduleBundle, scene: moduleBundle.baseScene }, BUNDLE_FORMAT);
+      roots.unshift(...moduleBundle.baseScene.roots);
+      baseScene = moduleBundle.baseScene;
+    }
     if (moduleBundle.renderSettings
       && (!renderSettings || record.moduleId === build.selectedGame))
       renderSettings = moduleBundle.renderSettings;
@@ -659,6 +668,7 @@ export async function assemblePreviewScene(projectRoot, project) {
       } });
   }
   if (!modules.length) throw new Error('Preview project has no game module');
+  if (baseScene?.renderSettings) renderSettings = baseScene.renderSettings;
   const inputBindings = project.input?.legacyAxes
     ? legacyBindingsFromAxes(project.input.legacyAxes) : null;
   for (const message of inputBindings?.diagnostics ?? []) diagnostics.push({
@@ -681,7 +691,8 @@ export async function assemblePreviewScene(projectRoot, project) {
       .map(bundle => [bundle.name, Object.fromEntries([...bundle.paths.values()]
         .map(({ path, id }) => [path, id]))])),
     ...(sceneDescriptors.length ? { scenes: sceneDescriptors } : {}),
-    scene: { name: project.variationId, roots } };
+    scene: { name: project.variationId, roots,
+      ...(baseScene?.navMesh ? { navMesh: baseScene.navMesh } : {}) } };
   const exportedClips = new Set(assets.filter(asset => asset.kind === 'animationClip'
     && asset.tracks?.length)
     .map(asset => asset.name?.toLowerCase()));

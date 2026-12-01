@@ -4,7 +4,9 @@ export function linkModuleResources(bundle, modules) {
   for (const module of modules) {
     if (!module.staticAssetBaseUrl) continue;
     const base = new URL(module.staticAssetBaseUrl);
-    if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash
+    if (!(base.protocol === 'https:' || (base.protocol === 'http:'
+      && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)))
+      || base.username || base.password || base.search || base.hash
       || !base.pathname.endsWith('/Preview/')) {
       throw new Error(`Invalid static Preview asset URL for ${module.moduleId}`);
     }

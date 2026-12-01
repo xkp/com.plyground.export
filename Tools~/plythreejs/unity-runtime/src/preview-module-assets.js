@@ -34,7 +34,8 @@ function scopePrefabObjectIds(source) {
 }
 
 /** Convert Unity-exported module prefabs and retain the item-template mapping. */
-export async function preprocessPreviewModuleAssets(sourcePath, outputDirectory, itemMapPath) {
+export async function preprocessPreviewModuleAssets(sourcePath, outputDirectory, itemMapPath,
+  baseScenePath = null) {
   const source = JSON.parse((await readFile(sourcePath, 'utf8')).replace(/^\uFEFF/, ''));
   if (source.format !== 'unity-bridge-source' || !Array.isArray(source.assets))
     throw new Error('Invalid Unity Preview asset source');
@@ -73,7 +74,15 @@ export async function preprocessPreviewModuleAssets(sourcePath, outputDirectory,
       template: entry.template ?? false };
     if (entry.prefabId) itemPrefabs[entry.id] = entry.prefabId;
   }
-  const bundle = await preprocess(sourcePath, outputDirectory);
+  const bundle = await preprocess(sourcePath, outputDirectory,
+    baseScenePath ? [baseScenePath] : []);
+  if (baseScenePath) {
+    if (bundle.scenes?.length !== 1)
+      throw new Error('Preview module needs exactly one exported base scene');
+    const scene = bundle.scenes[0];
+    bundle.baseScene = JSON.parse(await readFile(join(outputDirectory, scene.recordUrl), 'utf8'));
+    delete bundle.scenes;
+  }
   const assetIds = new Set(bundle.assets.map(asset => asset.id));
   const assetPaths = source.assetPaths ?? {};
   for (const [path, id] of Object.entries(assetPaths)) {
@@ -91,11 +100,11 @@ export async function preprocessPreviewModuleAssets(sourcePath, outputDirectory,
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  if (process.argv.length !== 5) {
-    process.stderr.write('Usage: node src/preview-module-assets.js <source.json> <output-directory> <item-map.json>\n');
+  if (process.argv.length !== 5 && process.argv.length !== 6) {
+    process.stderr.write('Usage: node src/preview-module-assets.js <source.json> <output-directory> <item-map.json> [base-scene.json]\n');
     process.exitCode = 2;
   } else {
-    preprocessPreviewModuleAssets(process.argv[2], process.argv[3], process.argv[4])
+    preprocessPreviewModuleAssets(process.argv[2], process.argv[3], process.argv[4], process.argv[5])
       .then(bundle => process.stdout.write(`Prepared ${Object.keys(bundle.itemPrefabs).length} Preview item prefabs\n`))
       .catch(error => { process.stderr.write(`${error.stack}\n`); process.exitCode = 1; });
   }

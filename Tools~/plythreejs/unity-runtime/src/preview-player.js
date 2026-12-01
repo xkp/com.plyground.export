@@ -44,7 +44,7 @@ try {
     ?? { unityVersion: bundle.sourceUnityVersion ?? '' });
   const types = { 'Plyground.Pipeline.Runtime.PlygroundItem': PlygroundItem };
   for (const module of moduleRecords) {
-    const source = await import(new URL(module.codeEntry, new URL('../../', import.meta.url)));
+    const source = await import(new URL(module.codeEntry, new URL('./', document.baseURI)));
     if (!source.unityTypes || typeof source.unityTypes !== 'object')
       throw new Error(`Module ${module.moduleId} does not export unityTypes`);
     for (const [name, constructor] of Object.entries(source.unityTypes)) {
@@ -96,6 +96,8 @@ try {
     const controller = root.GetComponent(juType);
     if (!controller) continue;
     for (const component of root._components) {
+      if (component.constructor.name === 'JU_AI_Zombie' && component.Hear)
+        component.Hear.SoundsToIgnore ??= [];
       const fieldOfView = component.FieldOfView;
       if (!fieldOfView) continue;
       if (!fieldOfView.TargetsLayer?.value && Number.isInteger(bundle.layers?.Character))
@@ -109,7 +111,7 @@ try {
   const avatarCalibrations = new Map();
   for (const module of moduleRecords) {
     if (!module.avatarCalibrationEntry) continue;
-    const url = new URL(module.avatarCalibrationEntry, new URL('../../', import.meta.url));
+    const url = new URL(module.avatarCalibrationEntry, new URL('./', document.baseURI));
     const report = await fetchHumanoidGzipJson(url);
     if (report.format !== 'plyground.preview.avatar-calibrations/v1')
       throw new Error(`Invalid Preview Avatar calibration: ${module.avatarCalibrationEntry}`);
@@ -121,7 +123,7 @@ try {
   }
   for (const module of moduleRecords) {
     if (!module.animationEntry) continue;
-    const animationUrl = new URL(module.animationEntry, new URL('../../', import.meta.url));
+    const animationUrl = new URL(module.animationEntry, new URL('./', document.baseURI));
     const response = await fetch(animationUrl);
     if (!response.ok) throw new Error(`Missing Preview animation data: ${module.animationEntry}`);
     const animation = await response.json();
@@ -164,15 +166,17 @@ try {
     .find(object => juType && object?.GetComponent(juType) && !object._components.some(component =>
       /JU_AI_(?:Zombie|PatrolCharacter)/.test(component.constructor.name))) ?? null;
   if (player && juType) player.tag = 'Player';
-  const cameraType = types['JUTPS.CameraSystems.TPSCameraController'];
-  const cameraAsset = cameraType && player && !Camera.main && bundle.assets.find(asset =>
-    asset.kind === 'prefab' && (asset.componentTypes?.includes('JUTPS.CameraSystems.TPSCameraController')
-      || asset.root?.components?.some(component =>
-        component.type === 'JUTPS.CameraSystems.TPSCameraController')));
-  if (cameraAsset) {
-    await loaded.preloadAsset(cameraAsset.id);
-    const cameraRoot = UnityObject.Instantiate(loaded.assets.get(cameraAsset.id));
-    const controller = cameraRoot.GetComponent(cameraType);
+  const juCameraTypes = ['JUTPS.CameraSystems.TDCameraController',
+    'JUTPS.CameraSystems.TPSCameraController'];
+  const cameraMatch = player && !Camera.main && juCameraTypes
+    .map(typeName => ({ typeName, asset: types[typeName] && bundle.assets.find(asset =>
+      asset.kind === 'prefab' && (asset.componentTypes?.includes(typeName)
+        || asset.root?.components?.some(component => component.type === typeName))) }))
+    .find(match => match.asset);
+  if (cameraMatch) {
+    await loaded.preloadAsset(cameraMatch.asset.id);
+    const cameraRoot = UnityObject.Instantiate(loaded.assets.get(cameraMatch.asset.id));
+    const controller = cameraRoot.GetComponent(types[cameraMatch.typeName]);
     controller.TargetToFollow = player.GetComponent(juType)?.HumanoidSpine ?? player.transform;
     player.GetComponent(juType).MyPivotCamera = controller;
   }
@@ -241,6 +245,20 @@ try {
     fallbackCamera.position.copy(followOffset).applyQuaternion(fallbackHeading).add(position);
     currentLook.copy(followLook).add(position);
     fallbackCamera.lookAt(currentLook);
+  }
+  if (!player && !Camera.main) {
+    // Scene-only Preview still needs a useful view before a player is configured.
+    runtime.scene.updateWorldMatrix(true, true);
+    const bounds = new THREE.Box3().setFromObject(runtime.scene);
+    const center = bounds.isEmpty() ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
+    const size = bounds.isEmpty() ? new THREE.Vector3(20, 20, 20) : bounds.getSize(new THREE.Vector3());
+    const extent = bounds.isEmpty() ? 20 : Math.max(size.x, size.y, size.z, 2);
+    const distance = extent / Math.tan(THREE.MathUtils.degToRad(fallbackCamera.fov / 2));
+    fallbackCamera.position.copy(center).add(new THREE.Vector3(1, 0.8, 1).normalize().multiplyScalar(distance));
+    fallbackCamera.far = Math.max(2000, distance * 4);
+    fallbackCamera.updateProjectionMatrix();
+    currentLook.copy(center);
+    fallbackCamera.lookAt(center);
   }
   const resize = () => {
     const width = Screen._requestedResolution?.width ?? innerWidth;

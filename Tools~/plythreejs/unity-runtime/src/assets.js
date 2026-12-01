@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sha256Hex } from './preview-sha256.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
@@ -213,8 +214,7 @@ export class AssetBundleLoader {
       `Could not fetch prefab record ${asset.id} from ${url}: HTTP ${response.status}`);
     const bytes = await response.arrayBuffer();
     const expected = asset.recordUrl.match(/([a-f0-9]{64})\.json$/)?.[1];
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    const actual = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    const actual = await sha256Hex(bytes);
     if (actual !== expected) throw new AssetFormatError(
       `Prefab record hash mismatch: ${asset.id} from ${url}`);
     return JSON.parse(new TextDecoder().decode(bytes));
@@ -225,9 +225,7 @@ export class AssetBundleLoader {
     if (!response.ok) throw new AssetFormatError(
       `Could not fetch scene ${scene.name} from ${url}: HTTP ${response.status}`);
     const bytes = await response.arrayBuffer();
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    const actual = [...new Uint8Array(digest)]
-      .map(byte => byte.toString(16).padStart(2, '0')).join('');
+    const actual = await sha256Hex(bytes);
     if (actual !== scene.sha256) throw new AssetFormatError(
       `Scene record hash mismatch: ${scene.name} from ${url}`);
     return JSON.parse(new TextDecoder().decode(bytes));

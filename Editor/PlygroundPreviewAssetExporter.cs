@@ -123,6 +123,7 @@ namespace Plyground.Preview.Editor
             exportedTextureIds = new HashSet<string>();
             exportedSpriteIds = new HashSet<string>();
             exportedTmpFontIds = new HashSet<string>();
+            exportedRuntimeSources = new List<(string path, string typeName)>();
             var layers = new Dictionary<string, object>();
             var renderingLayers = new Dictionary<string, object>();
             var renderingLayerNames = RenderingLayerMask.GetDefinedRenderingLayerNames();
@@ -178,6 +179,11 @@ namespace Plyground.Preview.Editor
             File.WriteAllText(path, Json(source), new UTF8Encoding(false));
             Debug.Log("Unity bridge source exported to " + path + ". Diagnostics: " + diagnostics.Count);
         }
+
+        public static List<(string path, string typeName)> GetExportedRuntimeSources()
+            => exportedRuntimeSources == null
+                ? new List<(string path, string typeName)>()
+                : new List<(string path, string typeName)>(exportedRuntimeSources);
 
         private static string ExportSceneNavMesh(Scene scene, List<object> assets,
             string outputDirectory)
