@@ -333,7 +333,11 @@ public partial class ModuleExporter
                     Plyground.Preview.Editor.PlygroundPreviewAssetExporter.ExportSceneToPath(baseSceneSource);
                     sceneRuntimeSources = Plyground.Preview.Editor.PlygroundPreviewAssetExporter.GetExportedRuntimeSources();
                 }
-                finally { EditorSceneManager.RestoreSceneManagerSetup(sceneSetup); }
+                finally
+                {
+                    if (sceneSetup.Any(scene => scene.isLoaded && scene.isActive))
+                        EditorSceneManager.RestoreSceneManagerSetup(sceneSetup);
+                }
             }
             // Exploratory exports can skip the dependency scan, but every type
             // actually emitted into the asset bundle still needs runtime code.
@@ -586,26 +590,11 @@ public partial class ModuleExporter
 
     private static string FindPreviewBaseScene()
     {
-        var scenes = AssetDatabase.FindAssets("t:Scene")
-            .Select(AssetDatabase.GUIDToAssetPath)
-            .Where(path => path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase))
-            .Where(path => {
-                string name = Path.GetFileNameWithoutExtension(path);
-                return name.Equals("MainScene", StringComparison.OrdinalIgnoreCase)
-                    || name.Equals("main", StringComparison.OrdinalIgnoreCase);
-            })
-            .OrderBy(path => path.StartsWith("Assets/plyground/", StringComparison.OrdinalIgnoreCase) ? 0
-                : Path.GetFileNameWithoutExtension(path).Equals("MainScene", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
-            .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (scenes.Length > 0) return scenes[0];
-        var allScenes = AssetDatabase.FindAssets("t:Scene")
-            .Select(AssetDatabase.GUIDToAssetPath)
-            .Where(path => path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (allScenes.Length == 1) return allScenes[0];
-        throw new InvalidOperationException("Game Preview needs a template scene named MainScene or main.");
+        const string path = "Assets/Scenes/MainScene.unity";
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null)
+            throw new InvalidOperationException("Game Preview requires Assets/Scenes/MainScene.unity.");
+        return path;
     }
-
     private string FindPreviewControllerSource(string projectRoot)
     {
         var matches = AssetDatabase.FindAssets("t:MonoScript")

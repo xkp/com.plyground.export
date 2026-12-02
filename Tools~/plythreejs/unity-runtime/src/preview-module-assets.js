@@ -3,36 +3,55 @@ import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { preprocess } from './preprocess.js';
 
-function scopePrefabObjectIds(source) {
+export function scopePrefabObjectIds(source) {
+  const prefabRefs = new Map();
+  const globalRefs = new Map();
   for (const asset of source.assets.filter(value => value.kind === 'prefab')) {
     const refs = new Map();
+    prefabRefs.set(asset, refs);
+    const remember = (oldId, newId) => {
+      if (!refs.has(oldId)) refs.set(oldId, newId);
+      if (!globalRefs.has(oldId)) globalRefs.set(oldId, new Set());
+      globalRefs.get(oldId).add(newId);
+    };
     const visit = (node, path) => {
       const oldId = node.id;
       node.id = `${asset.id}:node:${path}`;
-      if (!refs.has(oldId)) refs.set(oldId, node.id);
+      remember(oldId, node.id);
       if (node.transform?.id) {
         const oldTransform = node.transform.id;
         node.transform.id = `${node.id}:transform`;
-        if (!refs.has(oldTransform)) refs.set(oldTransform, node.transform.id);
+        remember(oldTransform, node.transform.id);
       }
       for (let index = 0; index < (node.components ?? []).length; index++) {
         const component = node.components[index];
         const oldComponent = component.id;
         component.id = `${node.id}:component:${index}`;
-        if (!refs.has(oldComponent)) refs.set(oldComponent, component.id);
+        remember(oldComponent, component.id);
       }
       node.children?.forEach((child, index) => visit(child, `${path}/${index}`));
     };
     visit(asset.root, '0');
-    const rewriteRefs = value => {
-      if (!value || typeof value !== 'object') return;
-      if (typeof value.$ref === 'string' && refs.has(value.$ref)) value.$ref = refs.get(value.$ref);
-      for (const child of Object.values(value)) rewriteRefs(child);
-    };
-    rewriteRefs(asset.root);
   }
+  const rewriteRefs = (value, localRefs) => {
+    if (!value || typeof value !== 'object') return;
+    if (typeof value.$ref === 'string') {
+      if (localRefs.has(value.$ref)) value.$ref = localRefs.get(value.$ref);
+      else if (globalRefs.has(value.$ref)) {
+        const candidates = globalRefs.get(value.$ref);
+        if (candidates.size !== 1)
+          throw new Error(`Ambiguous cross-prefab object reference: ${value.$ref}`);
+        value.$ref = candidates.values().next().value;
+      }
+    }
+    for (const child of Object.values(value)) rewriteRefs(child, localRefs);
+  };
+  for (const asset of source.assets) {
+    if (asset.kind === 'prefab') rewriteRefs(asset.root, prefabRefs.get(asset));
+    else if (asset.kind === 'scriptableObject') rewriteRefs(asset.properties, new Map());
+  }
+  for (const root of source.scene?.roots ?? []) rewriteRefs(root, new Map());
 }
-
 /** Convert Unity-exported module prefabs and retain the item-template mapping. */
 export async function preprocessPreviewModuleAssets(sourcePath, outputDirectory, itemMapPath,
   baseScenePath = null) {
@@ -57,6 +76,11 @@ export async function preprocessPreviewModuleAssets(sourcePath, outputDirectory,
   }
   scopePrefabObjectIds(source);
   await writeFile(sourcePath, `${JSON.stringify(source)}\n`);
+  if (baseScenePath) {
+    const baseSource = JSON.parse((await readFile(baseScenePath, 'utf8')).replace(/^\uFEFF/, ''));
+    scopePrefabObjectIds(baseSource);
+    await writeFile(baseScenePath, `${JSON.stringify(baseSource)}\n`);
+  }
   const itemMap = JSON.parse((await readFile(itemMapPath, 'utf8')).replace(/^\uFEFF/, ''));
   if (itemMap.format !== 'plyground.preview.item-prefabs/v1' || !Array.isArray(itemMap.items))
     throw new Error('Invalid Preview item-to-prefab map');
@@ -76,11 +100,14 @@ export async function preprocessPreviewModuleAssets(sourcePath, outputDirectory,
   }
   const bundle = await preprocess(sourcePath, outputDirectory,
     baseScenePath ? [baseScenePath] : []);
+  let sceneDiagnostics = [];
   if (baseScenePath) {
     if (bundle.scenes?.length !== 1)
       throw new Error('Preview module needs exactly one exported base scene');
     const scene = bundle.scenes[0];
     bundle.baseScene = JSON.parse(await readFile(join(outputDirectory, scene.recordUrl), 'utf8'));
+    sceneDiagnostics = JSON.parse((await readFile(baseScenePath, 'utf8')).replace(/^\uFEFF/, ''))
+      .diagnostics ?? [];
     delete bundle.scenes;
   }
   const assetIds = new Set(bundle.assets.map(asset => asset.id));
@@ -92,8 +119,8 @@ export async function preprocessPreviewModuleAssets(sourcePath, outputDirectory,
   bundle.assetPaths = assetPaths;
   bundle.itemPrefabs = itemPrefabs;
   bundle.itemTemplates = itemTemplates;
-  if (source.diagnostics?.length)
-    bundle.previewDiagnostics = source.diagnostics;
+  const previewDiagnostics = [...(source.diagnostics ?? []), ...sceneDiagnostics];
+  if (previewDiagnostics.length) bundle.previewDiagnostics = previewDiagnostics;
   if (allowApproximations) bundle.allowRuntimeApproximation = true;
   await writeFile(join(outputDirectory, 'bundle.json'), `${JSON.stringify(bundle, null, 2)}\n`);
   return bundle;

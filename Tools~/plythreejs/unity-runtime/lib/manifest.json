@@ -4,7 +4,7 @@
     "name": "terser",
     "version": "5.51.4"
   },
-  "revision": "sha256:d07b63556a967bc18239875b75ffc9156a21b911cf70ee4c9d266b439f085614",
+  "revision": "sha256:863e6742f1c6495a7d7031c2fe0496aafdb2436a3bebe1211612e5f56fe497a3",
   "files": [
     {
       "path": "ai-api-stubs.js",
@@ -425,14 +425,14 @@
     {
       "path": "index.js",
       "readable": {
-        "bytes": 1042826,
-        "gzipBytes": 221566,
-        "sha256": "c2f8b3ec4d677157e24a75c491132c74b9c09e153360a09cf268cd49fef671f4"
+        "bytes": 1042908,
+        "gzipBytes": 221579,
+        "sha256": "b449bf040db310335f966d2d99815c1bdf0cb9198ebd7e2d5aeebb974813167a"
       },
       "browser": {
-        "bytes": 688956,
-        "gzipBytes": 174877,
-        "sha256": "13714d6cb2fdf6ccb9695e261df8bc7cd3b71c3bd7d8fe6fc11eda6e6500650e"
+        "bytes": 689019,
+        "gzipBytes": 174894,
+        "sha256": "a28bc7f832660be6969e0772ffa643384f0cd5d55bf85687c4224ea5cf5a6e5c"
       }
     },
     {
@@ -815,14 +815,40 @@
     {
       "path": "preview-module-assets.js",
       "readable": {
-        "bytes": 5444,
-        "gzipBytes": 1999,
-        "sha256": "910d67820572d17c958316a99ee1061cb5e42ebc45dccfe44a6779556ffdd394"
+        "bytes": 7143,
+        "gzipBytes": 2445,
+        "sha256": "caa3bb21aec48ae089816e527690c5d24ada0a85ccd641775de5472ba0da0248"
       },
       "browser": {
-        "bytes": 3137,
-        "gzipBytes": 1462,
-        "sha256": "7d32943d2c90c9f9250beb6a7be76c195c243e14e157afa20521b006e41dd00c"
+        "bytes": 4101,
+        "gzipBytes": 1791,
+        "sha256": "67cefd43b72f74d0d7e591395b75435344b5c7623df9651946f3e3b1e91fadb6"
+      }
+    },
+    {
+      "path": "preview-module-assets.test.js",
+      "readable": {
+        "bytes": 990,
+        "gzipBytes": 409,
+        "sha256": "34fc7b3817354daa18eba8e83f23cdac90d9fd6ebf45a87ac824ccaeefbd45d1"
+      },
+      "browser": {
+        "bytes": 775,
+        "gzipBytes": 355,
+        "sha256": "e84eb63830483fa5c49333df93eeb971bd1a291575ff140c18cc4baef15573f4"
+      }
+    },
+    {
+      "path": "preview-module-base-scene.test.js",
+      "readable": {
+        "bytes": 4267,
+        "gzipBytes": 1184,
+        "sha256": "f51f8d4bdb3ca9703ba50ce397cbc9c18f1e985cb3b6a808aacd1d11d3f85253"
+      },
+      "browser": {
+        "bytes": 2945,
+        "gzipBytes": 1054,
+        "sha256": "d8f95b1bc04d26d85e4f88577f751d59dde300835421371b57ef65e18c0fead4"
       }
     },
     {
@@ -839,16 +865,42 @@
       }
     },
     {
-      "path": "preview-player.js",
+      "path": "preview-player-selection.js",
       "readable": {
-        "bytes": 16943,
-        "gzipBytes": 5299,
-        "sha256": "fedaf0b1cc5902a4c6104736ca508c929c7a004cfb79db50e38faa810ecc5c19"
+        "bytes": 578,
+        "gzipBytes": 340,
+        "sha256": "d9b0940642e8c02387d129672577c8ce0d1a557d8b222ac85a1f87549d5acd48"
       },
       "browser": {
-        "bytes": 10122,
-        "gzipBytes": 4211,
-        "sha256": "730121f451f9688898e26edf4bd333ca43a31c90326553424e4a9dd9e5a7bdd9"
+        "bytes": 322,
+        "gzipBytes": 241,
+        "sha256": "b7aa9c72e519606f726529129a4dd81e19cb29020f46dcefd9387b8ac4c3071e"
+      }
+    },
+    {
+      "path": "preview-player-selection.test.js",
+      "readable": {
+        "bytes": 1367,
+        "gzipBytes": 495,
+        "sha256": "53565877d7ba0ea1b49615daec2bf31f623c9586438823af130dfb361822de39"
+      },
+      "browser": {
+        "bytes": 1037,
+        "gzipBytes": 448,
+        "sha256": "778a453ab2dfc771664dc85921f66a4d37d67eddae559b975c1d50c10a3b696a"
+      }
+    },
+    {
+      "path": "preview-player.js",
+      "readable": {
+        "bytes": 20055,
+        "gzipBytes": 6250,
+        "sha256": "68ffca852e87154d615fd9227b071ac2167e53a64a1e4c673a03dc65817d8d8a"
+      },
+      "browser": {
+        "bytes": 11624,
+        "gzipBytes": 4790,
+        "sha256": "af16b613546ab0e0b6e812b28a5b8c491aa0fbbcf671023f4288aa922613a522"
       }
     },
     {
@@ -919,14 +971,14 @@
     {
       "path": "preview-scene.js",
       "readable": {
-        "bytes": 40369,
-        "gzipBytes": 10680,
-        "sha256": "e96440cb0a70b63cdb037c51d28c03d4b6815bc7567e78d93163f066fab435f8"
+        "bytes": 41386,
+        "gzipBytes": 10877,
+        "sha256": "482ef47c47c0f9cf728177c57067a386416ddf550a7e5792d2658d835644b419"
       },
       "browser": {
-        "bytes": 22624,
-        "gzipBytes": 7850,
-        "sha256": "9ed4cb410a5256424662cbb652a40bd27dfff92aa405e16edd5c048ad286bcbb"
+        "bytes": 23124,
+        "gzipBytes": 8020,
+        "sha256": "178fb92a55d2bc9ae9febdeb69c2dfc75302d20773c93b5df9bf045190ef0127"
       }
     },
     {
@@ -1192,12 +1244,12 @@
   ],
   "totals": {
     "readable": {
-      "bytes": 2307982,
-      "gzipBytes": 520379
+      "bytes": 2321094,
+      "gzipBytes": 524414
     },
     "browser": {
-      "bytes": 1525229,
-      "gzipBytes": 410800
+      "bytes": 1533337,
+      "gzipBytes": 413993
     }
   }
 }

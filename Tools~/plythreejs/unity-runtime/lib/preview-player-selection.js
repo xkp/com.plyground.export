@@ -1,0 +1,1 @@
+export function selectPreviewPlayerRoot(e,t){if(!t)return null;const r=e.find(e=>e.id?.startsWith("item:")&&!1!==e.active&&e.components?.some(e=>"JUTPS.JUCharacterController"===e.type)&&!e.components?.some(e=>/JU_AI_/.test(e.type??"")&&!e.type?.endsWith("JU_AI_CharacterSoundSource")))??null;return r&&(r.tag="Player"),r}

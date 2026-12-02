@@ -3279,13 +3279,13 @@ sealed class Emitter(SemanticModel model, string runtimeImport, string? unityPro
             && invocation.Expression is MemberAccessExpressionSyntax interfaceMember)
             return InterfaceCall(Expression(interfaceMember.Expression), called, invocation, false);
         target = Expression(invocation.Expression);
-        var arguments = invocation.ArgumentList.Arguments.Select((arg, index) =>
+        string EmitArgument(ArgumentSyntax arg, int parameterIndex, int syntaxIndex)
         {
             string value = Expression(arg.Expression);
             if (called == null || called.Parameters.Length == 0) return value;
-            var parameter = called.Parameters[Math.Min(index, called.Parameters.Length - 1)];
-            if (index >= called.Parameters.Length && !parameter.IsParams) return value;
-            if (ParamsArraySpread(called, invocation, index).Length != 0) return $"...{value}";
+            var parameter = called.Parameters[Math.Min(parameterIndex, called.Parameters.Length - 1)];
+            if (parameterIndex >= called.Parameters.Length && !parameter.IsParams) return value;
+            if (ParamsArraySpread(called, invocation, syntaxIndex).Length != 0) return $"...{value}";
             var targetType = parameter.IsParams && parameter.Type is IArrayTypeSymbol paramsArray
                 ? paramsArray.ElementType : parameter.Type;
             if (called.Name == "GetComponent"
@@ -3294,7 +3294,25 @@ sealed class Emitter(SemanticModel model, string runtimeImport, string? unityPro
                 value = $"({value} ?? \"\")";
             if (IsCopiedValueType(targetType)) value = CopyStruct(arg.Expression, value);
             return ConvertImplicitValue(arg.Expression, value, targetType);
-        }).ToList();
+        }
+        var arguments = new List<string>();
+        if (called != null && invocation.ArgumentList.Arguments.Any(arg => arg.NameColon != null))
+        {
+            int positional = 0;
+            foreach (var (arg, syntaxIndex) in invocation.ArgumentList.Arguments
+                .Select((argument, index) => (argument, index)))
+            {
+                int index = arg.NameColon == null ? positional++
+                    : Array.FindIndex(called.Parameters.ToArray(), parameter =>
+                        parameter.Name == arg.NameColon.Name.Identifier.ValueText);
+                if (index < 0) throw Unsupported(arg, "Named argument has no matching parameter");
+                positional = Math.Max(positional, index + 1);
+                while (arguments.Count <= index) arguments.Add("undefined");
+                arguments[index] = EmitArgument(arg, index, syntaxIndex);
+            }
+        }
+        else arguments = invocation.ArgumentList.Arguments.Select((arg, index) =>
+            EmitArgument(arg, index, index)).ToList();
         // C# can select an inherited overload even when a derived class declares
         // another overload with the same name. JavaScript shadows that base name.
         // Call the selected base implementation directly in that case.

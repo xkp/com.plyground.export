@@ -1293,11 +1293,13 @@ namespace Plyground.Preview.Editor
                     && light.type != LightType.Directional)
                     throw new InvalidOperationException("Light type is outside the Three.js light mapping on "
                         + source.gameObject.name + ": " + light.type);
-                if (light.shadows != LightShadows.None || light.cookie != null
-                    || light.cullingMask != -1 || light.renderingLayerMask != 1u
+                if (light.cookie != null || light.cullingMask != -1 || light.renderingLayerMask != 1u
                     || light.useColorTemperature)
-                    throw new InvalidOperationException("Light shadows, cookies, masks, or color temperature are outside the Three.js light mapping on "
-                        + source.gameObject.name);                properties["type"] = (int)light.type;
+                    throw new InvalidOperationException("Light cookies, masks, or color temperature are outside the Three.js light mapping on "
+                        + source.gameObject.name);
+                if (light.shadows != LightShadows.None)
+                    diagnostics.Add("Light shadows are not rendered in Preview on " + source.gameObject.name);
+                properties["type"] = (int)light.type;
                 properties["color"] = Map("$color", Numbers(light.color.r,
                     light.color.g, light.color.b, light.color.a));
                 properties["intensity"] = light.intensity;
@@ -2444,6 +2446,18 @@ namespace Plyground.Preview.Editor
                                 "root", ExportObject(prefab, diagnostics, assets,
                                     scriptableAssetIds, exportOutputDirectory)));
                         value = Map("$asset", id);
+                        return true;
+                    }
+                    if (reference is MonoBehaviour prefabComponent
+                        && PrefabUtility.IsPartOfPrefabAsset(prefabComponent))
+                    {
+                        var prefabRoot = prefabComponent.transform.root.gameObject;
+                        string id = Id(prefabRoot);
+                        if (exportedPrefabIds.Add(id))
+                            assets.Add(Map("id", id, "kind", "prefab",
+                                "root", ExportObject(prefabRoot, diagnostics, assets,
+                                    scriptableAssetIds, exportOutputDirectory)));
+                        value = Map("$ref", Id(prefabComponent));
                         return true;
                     }
                     if (reference is ScriptableObject scriptable)

@@ -826,6 +826,7 @@ export class Resolution {
   get refreshRateRatio() { return this._refreshRateRatio.clone(); }
   set refreshRateRatio(value) { this._refreshRateRatio = value.clone(); }
   get refreshRate() { return Math.round(this._refreshRateRatio.value); }
+  set refreshRate(value) { this._refreshRateRatio = new RefreshRate(value, 1); }
   Equals(other) {
     return other instanceof Resolution && this.width === other.width
       && this.height === other.height && this._refreshRateRatio.Equals(other._refreshRateRatio);

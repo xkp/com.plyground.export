@@ -6,6 +6,7 @@ import { bindPreviewClothingToBody, installPreviewHumanoidAnimation } from './pr
 import { PreviewControllerAnimation, installPreviewControllerAnimation } from './preview-controller-animation.js';
 import { fetchHumanoidGzipJson } from './humanoid-raw-curve-clip.js';
 import { registerPreviewGameplayMessages } from './preview-gameplay-messages.js';
+import { selectPreviewPlayerRoot } from './preview-player-selection.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const status = document.querySelector('#status');
@@ -19,7 +20,10 @@ reticleStyle.textContent = `#aim-reticle{position:fixed;left:50%;top:50%;width:3
   #aim-reticle .top{top:1px}#aim-reticle .bottom{bottom:1px}
   #aim-reticle .left,#aim-reticle .right{width:7px;height:2px;top:14px}
   #aim-reticle .left{left:1px}#aim-reticle .right{right:1px}
-  #aim-reticle .center{width:2px;height:2px;left:14px;top:14px}`;
+  #aim-reticle .center{width:2px;height:2px;left:14px;top:14px}
+  #aim-reticle[data-health]::after{content:attr(data-health);position:absolute;top:34px;left:50%;
+    transform:translateX(-50%);white-space:nowrap;color:white;background:#101820cc;
+    border-radius:4px;padding:2px 5px;font:600 12px system-ui}`;
 document.head.append(reticleStyle);
 const reticle = document.createElement('div');
 reticle.id = 'aim-reticle';
@@ -81,12 +85,34 @@ try {
   fillLight.position.set(-5, 5, -6);
   runtime.scene.add(fillLight);
   const physics = await PhysicsSystem.create(runtime);
+  const juType = types['JUTPS.JUCharacterController'];
+  // The base scene's UI finds the Player tag in Awake, which runs during load.
+  // Assign the tag on the serialized actor before any scene component wakes up.
+  const selectedPlayerRoot = selectPreviewPlayerRoot(bundle.scene.roots, Boolean(juType));
   const loaded = await new AssetBundleLoader(runtime, { components, scriptableObjects, types,
     assetConcurrency: 6 })
     .load(bundle, { baseUrl: new URL('./', location.href).href,
       loadingPolicy: 'scene' });
+  const player = selectedPlayerRoot ? loaded.objects.get(selectedPlayerRoot.id) ?? null : null;
+  // JU3_FPSController.BuildFPSPlayerCharacter calibrates the camera from the
+  // avatar marker in Unity's editor, before its Animator changes the neck pose.
+  // Preview builds the same scene from serialized data, so apply that editor
+  // calibration while the loaded avatar is still in its bind pose.
+  if (player && types['JUTPS.CameraSystems.FPSCameraController']) {
+    const fpsCamera = loaded.roots.flatMap(root => root._components)
+      .find(component => component instanceof types['JUTPS.CameraSystems.FPSCameraController']);
+    const neck = player.GetComponent(juType)?.anim?.GetBoneTransform(9); // HumanBodyBones.Neck
+    const marker = player.transform.Find('FPS Camera Position');
+    if (fpsCamera && neck && marker) {
+      const offset = neck.InverseTransformPoint(marker.position);
+      for (const state of [fpsCamera.FPSCameraState, fpsCamera.GetCurrentCameraState]) {
+        state.RightCameraOffset = offset.x;
+        state.UpCameraOffset = offset.y;
+        state.ForwardCameraOffset = offset.z;
+      }
+    }
+  }
   runtime.runRuntimeInitializers(types, 0);
-  const juType = types['JUTPS.JUCharacterController'];
   const groundMask = ['Default', 'Terrain', 'Walls'].reduce((mask, name) =>
     mask | (Number.isInteger(bundle.layers?.[name]) ? 1 << bundle.layers[name] : 0), 0);
   for (const root of loaded.roots) {
@@ -161,11 +187,6 @@ try {
     if (lean) lean.enabled = false;
   }
   const fallbackCamera = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
-  const actors = bundle.scene.roots.filter(root => root.id.startsWith('item:'));
-  const player = actors.map(root => loaded.objects.get(root.id))
-    .find(object => juType && object?.GetComponent(juType) && !object._components.some(component =>
-      /JU_AI_(?:Zombie|PatrolCharacter)/.test(component.constructor.name))) ?? null;
-  if (player && juType) player.tag = 'Player';
   const juCameraTypes = ['JUTPS.CameraSystems.TDCameraController',
     'JUTPS.CameraSystems.TPSCameraController'];
   const cameraMatch = player && !Camera.main && juCameraTypes
@@ -184,22 +205,50 @@ try {
   const playerController = player && juType && player.GetComponent(juType);
   const playerHealth = player && healthType && player.GetComponent(healthType);
   const zombieType = types['JU.CharacterSystem.AI.JU_AI_Zombie'];
+  const mouseAimType = types['JUTPS.ActionScripts.AimOnMousePosition'];
+  const mouseAimer = player && mouseAimType && player.GetComponent(mouseAimType);
+  let mouseInsideCanvas = false;
+  canvas.addEventListener('mouseenter', () => { mouseInsideCanvas = true; });
+  canvas.addEventListener('mousemove', () => { mouseInsideCanvas = true; });
+  canvas.addEventListener('mouseleave', () => { mouseInsideCanvas = false; });
   const aimHit = { value: null };
   const updateAimReticle = camera => {
     const weapon = playerController?.RightHandWeapon;
+    const pointerAim = Boolean(mouseAimer?.enabled && mouseAimer.Enabled);
     const visible = camera && weapon?.Shoot_Position && weapon.gameObject.activeInHierarchy
-      && !playerController.IsDead && !playerHealth?.IsDead;
+      && !playerController.IsDead && !playerHealth?.IsDead
+      && (!pointerAim || mouseInsideCanvas);
     reticle.style.display = visible ? 'block' : 'none';
+    canvas.style.cursor = pointerAim ? 'none' : '';
     if (!visible) return;
-    const ray = camera.ScreenPointToRay(new THREE.Vector3(Screen.width / 2, Screen.height / 2, 0));
+    const aimPoint = pointerAim ? Input.mousePosition
+      : new THREE.Vector3(Screen.width / 2, Screen.height / 2, 0);
+    if (pointerAim) {
+      const rect = canvas.getBoundingClientRect();
+      reticle.style.left = `${rect.left + aimPoint.x * rect.width / Screen.width}px`;
+      reticle.style.top = `${rect.bottom - aimPoint.y * rect.height / Screen.height}px`;
+    } else {
+      reticle.style.left = '50%';
+      reticle.style.top = '50%';
+    }
+    const ray = camera.ScreenPointToRay(aimPoint);
     Physics.Raycast(ray, aimHit, 500, weapon.RaycastingLayers);
+    if (pointerAim && aimHit.value.collider?.transform?.IsChildOf(player.transform)) {
+      const worldHit = Physics.RaycastAll(ray, 500, weapon.RaycastingLayers)
+        .filter(hit => hit.collider && !hit.collider.transform.IsChildOf(player.transform))
+        .sort((a, b) => a.distance - b.distance)[0];
+      if (worldHit) aimHit.value = worldHit;
+    }
     const target = aimHit.value.collider?.gameObject;
     const zombie = zombieType && target?.GetComponentInParent(zombieType);
     const shotDirection = aimHit.value.point.clone().sub(weapon.Shoot_Position.position).normalize();
     const canAimAtTarget = shotDirection.dot(weapon.Shoot_Position.forward) >= 0.3;
-    const onZombie = Boolean(zombie && playerController.IsAiming && canAimAtTarget);
+    const onZombie = Boolean(zombie && (pointerAim || playerController.IsAiming) && canAimAtTarget);
     reticle.style.color = onZombie ? '#ff5252' : 'white';
     reticle.dataset.target = onZombie ? 'zombie' : '';
+    const targetHealth = pointerAim && healthType && zombie?.GetComponent(healthType);
+    if (targetHealth) reticle.dataset.health = `Zombie ${Math.ceil(targetHealth.Health)} / ${Math.ceil(targetHealth.MaxHealth)}`;
+    else delete reticle.dataset.health;
   };
   // Without an exported Unity camera, keep the view's heading independent of
   // the character's turn. JU moves relative to the camera, not the actor.

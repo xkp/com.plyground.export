@@ -138,7 +138,7 @@ function applyPrefabModels(object, node) {
   object.children.forEach((child, index) => applyPrefabModels(child, node.children[index]));
 }
 
-async function loadModulePrefabs(moduleBundle, codeFile, moduleRoot, bundleDirectory) {
+async function loadModulePrefabs(moduleBundle, codeFile, moduleRoot, bundleDirectory, loadBaseScene = false) {
   const code = await import(await importPreparedModule(codeFile, moduleRoot));
   const unityTypes = { 'Plyground.Pipeline.Runtime.PlygroundItem': PlygroundItem, ...(code.unityTypes ?? {}) };
   // Asset diagnostics alone must not remove transpiled gameplay components.
@@ -235,7 +235,7 @@ async function loadModulePrefabs(moduleBundle, codeFile, moduleRoot, bundleDirec
     if (missingReferences)
       moduleBundle.previewDiagnostics.push(`Cleared ${missingReferences} references to unavailable exploratory components`);
   }
-  const loaded = await loader.load(moduleBundle);
+  const loaded = await loader.load(loadBaseScene ? { ...moduleBundle, scene: moduleBundle.baseScene } : moduleBundle);
   for (const record of moduleBundle.assets.filter(asset => asset.kind === 'prefab')) {
     const prefab = loaded.assets.get(record.id);
     if (prefab) applyPrefabModels(prefab, record.root);
@@ -248,7 +248,7 @@ async function loadModulePrefabs(moduleBundle, codeFile, moduleRoot, bundleDirec
     applyPrefabModels(prefab, record.root);
     prefabs.set(templateId, { prefab, root: record.root });
   }
-  return { prefabs, typeNames, runtimeTypes: unityTypes, assets: loaded.assets };
+  return { prefabs, typeNames, runtimeTypes: unityTypes, assets: loaded.assets, runtime };
 }
 
 function findBuildItem(build, id) {
@@ -399,6 +399,7 @@ export async function assemblePreviewScene(projectRoot, project) {
   let qualitySettings = null;
   let renderSettings = null;
   let baseScene = null;
+  let selectedGameRuntime = null;
   let moduleInputBindings = null;
   let buildTags = null;
   const editorModules = [];
@@ -478,7 +479,9 @@ export async function assemblePreviewScene(projectRoot, project) {
         relative(projectRoot, member(bundleDirectory, scene.recordUrl)).replaceAll('\\', '/') });
     if (manifest.editor?.entry) {
       if (!manifest.editor.controller) throw new Error(`Module ${manifest.moduleId} has no editor controller type`);
-      const runtimeData = await loadModulePrefabs(moduleBundle, member(moduleRoot, manifest.code.entry), moduleRoot, bundleDirectory);
+      const isSelectedGame = record.moduleId === build.selectedGame && manifest.moduleType === 'Game';
+      const runtimeData = await loadModulePrefabs(moduleBundle, member(moduleRoot, manifest.code.entry), moduleRoot, bundleDirectory, isSelectedGame);
+      if (isSelectedGame) selectedGameRuntime = runtimeData.runtime;
       // JU's editor-only helper populates optional footstep audio from Unity asset paths.
       // Runtime transpilation excludes UNITY_EDITOR, and preview audio assets are optional.
       const footstep = runtimeData.runtimeTypes['JUTPS.FX.JUFootstep'];
@@ -578,7 +581,7 @@ export async function assemblePreviewScene(projectRoot, project) {
   }
   const userAssets = new Map((project.inputs.userAssets ?? []).map(asset => [asset.id, asset]));
   AssetDatabase.Configure(editorAssets);
-  const editorRuntime = new UnityRuntime({ editorMode: true });
+  const editorRuntime = selectedGameRuntime ?? new UnityRuntime({ editorMode: true });
   for (const [path, asset] of editorResources) editorRuntime.registerResource(path, asset);
   // Activate the editor context before controller methods call Resources.Load.
   // registerResource alone does not select the runtime used by Unity statics.

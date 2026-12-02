@@ -141,7 +141,8 @@ namespace Plyground.Preview.Editor
                 var mask = new List<object>();
                 if (layer.avatarMask != null)
                     foreach (AvatarMaskBodyPart part in Enum.GetValues(typeof(AvatarMaskBodyPart)))
-                        if (layer.avatarMask.GetHumanoidBodyPartActive(part)) mask.Add(part.ToString());
+                        if (part != AvatarMaskBodyPart.LastBodyPart
+                            && layer.avatarMask.GetHumanoidBodyPartActive(part)) mask.Add(part.ToString());
                 layers.Add(Map("name", layer.name, "index", index,
                     "defaultWeight", layer.defaultWeight, "humanoidMask", mask,
                     "defaultState", layer.stateMachine.defaultState?.name,
