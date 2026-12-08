@@ -19,6 +19,16 @@ public partial class ModuleExporter
 	}
 
 	private List<ModuleMaterialExport> materialExports = new List<ModuleMaterialExport>();
+
+	private bool EnsureMaterialOnlyModuleName()
+	{
+		if (!string.IsNullOrWhiteSpace(moduleName) || materialExports == null || materialExports.Count == 0
+			|| itemGroups.Any(group => group?.items?.Count > 0)) return false;
+		string projectName = Path.GetFileName(Path.GetDirectoryName(Application.dataPath));
+		if (string.IsNullOrWhiteSpace(projectName)) return false;
+		moduleName = projectName.Trim();
+		return true;
+	}
 	private readonly HashSet<ModuleMaterialExport> selectedMaterials = new HashSet<ModuleMaterialExport>();
 	private ModuleMaterialExport activeMaterial;
 	private Vector2 materialGridScroll;

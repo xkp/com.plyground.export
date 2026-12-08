@@ -468,6 +468,7 @@ using System;
 
 	private ExportedModule BuildExportedModule()
 	{
+		EnsureMaterialOnlyModuleName();
 		ValidateMultiplayerCapabilityForExport();
 		ExportedModule mod = new ExportedModule();
 		if (string.IsNullOrEmpty(moduleId))

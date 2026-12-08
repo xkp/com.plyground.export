@@ -1229,6 +1229,7 @@ public partial class ModuleExporter
 
 	private void DrawExportTab()
 	{
+		EnsureMaterialOnlyModuleName();
 		GUILayout.Label("EXPORT", EditorStyles.boldLabel);
 
 		EditorGUILayout.BeginVertical("box");
@@ -1236,13 +1237,14 @@ public partial class ModuleExporter
 		EditorGUILayout.LabelField("Type", moduleType);
 		EditorGUILayout.LabelField("Groups", itemGroups.Count.ToString());
 		EditorGUILayout.LabelField("Items", itemGroups.Sum(group => group.items.Count).ToString());
+		EditorGUILayout.LabelField("Materials", materialExports.Count.ToString());
 		EditorGUILayout.LabelField("Packages", unityPackages.Count.ToString());
 		EditorGUILayout.LabelField("Dependencies", dependencies.Count.ToString());
 		EditorGUILayout.LabelField("Custom Editors", customEditors.Count.ToString());
 		EditorGUILayout.EndVertical();
 
 		EditorGUILayout.Space();
-		EditorGUILayout.HelpBox("Guessed tab grouping: Overview for metadata, Items for groups and item editing, Export for the final pass. We can rename or reshuffle these easily.", MessageType.Info);
+		EditorGUILayout.HelpBox("Material-only modules can be exported without item groups. If the module name is blank, the Unity project folder name is used; edit it on Overview if needed.", MessageType.Info);
 
 		GUI.enabled = !string.IsNullOrWhiteSpace(moduleName);
 		if (GUILayout.Button("EXPORT MODULE", GUILayout.Height(52f)))
