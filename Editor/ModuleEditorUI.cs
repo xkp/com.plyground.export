@@ -12,11 +12,12 @@ public partial class ModuleExporter
 		Overview,
 		Files,
 		Items,
+		Materials,
 		Capabilities,
 		Export
 	}
 
-	private readonly string[] topTabs = { "Overview", "Files", "Items", "Capabilities", "Export" };
+	private readonly string[] topTabs = { "Overview", "Files", "Items", "Materials", "Capabilities", "Export" };
 	private enum CapabilityWorkspaceTab
 	{
 		Components,
@@ -74,6 +75,9 @@ public partial class ModuleExporter
 				break;
 			case ModuleEditorTab.Items:
 				DrawItemsTab();
+				break;
+			case ModuleEditorTab.Materials:
+				DrawMaterialsTab();
 				break;
 			case ModuleEditorTab.Export:
 				DrawExportTab();
@@ -263,7 +267,7 @@ public partial class ModuleExporter
 			}
 			catch (Exception error)
 			{
-				EditorUtility.DisplayDialog("Invalid character editor catalog", error.Message, "OK");
+				EditorUtility.DisplayDialog("Invalid module schema", error.Message, "OK");
 			}
 		}
 		EditorGUILayout.EndHorizontal();
@@ -275,7 +279,6 @@ public partial class ModuleExporter
 		DrawModuleSettingsSection();
 		EditorGUILayout.Space();
 		DrawModulePropertiesSection();
-		DrawMaterialsSection();
 	}
 
 	private float GetOverviewSplitSectionWidth()
