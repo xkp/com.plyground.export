@@ -275,6 +275,7 @@ public partial class ModuleExporter
 		DrawModuleSettingsSection();
 		EditorGUILayout.Space();
 		DrawModulePropertiesSection();
+		DrawMaterialsSection();
 	}
 
 	private float GetOverviewSplitSectionWidth()

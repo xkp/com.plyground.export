@@ -1297,8 +1297,6 @@ namespace Plyground.Preview.Editor
                     || light.useColorTemperature)
                     throw new InvalidOperationException("Light cookies, masks, or color temperature are outside the Three.js light mapping on "
                         + source.gameObject.name);
-                if (light.shadows != LightShadows.None)
-                    diagnostics.Add("Light shadows are not rendered in Preview on " + source.gameObject.name);
                 properties["type"] = (int)light.type;
                 properties["color"] = Map("$color", Numbers(light.color.r,
                     light.color.g, light.color.b, light.color.a));
@@ -1306,6 +1304,10 @@ namespace Plyground.Preview.Editor
                 properties["range"] = light.range;
                 properties["spotAngle"] = light.spotAngle;
                 properties["innerSpotAngle"] = light.innerSpotAngle;
+                properties["shadows"] = (int)light.shadows;
+                properties["shadowStrength"] = light.shadowStrength;
+                properties["shadowBias"] = light.shadowBias;
+                properties["shadowNormalBias"] = light.shadowNormalBias;
             }
             else if (source is TrailRenderer trail)
             {

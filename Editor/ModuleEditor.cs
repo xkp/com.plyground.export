@@ -203,6 +203,7 @@ using System;
 		author = mod.author;
 		url = mod.url;
 		multiplayerCapability = mod.multiplayer ?? MultiplayerFeatureContract.CreateUnsupported();
+		LoadMaterialExports(mod.materials);
 
 		// Populate package metadata.
 		unityPackages.Clear();
@@ -480,6 +481,7 @@ using System;
 		mod.matchDescription = matchDescription;
 		mod.author = author;
 		mod.url = url;
+		mod.materials = BuildExportedMaterials();
 		// Only a reviewed, supported contract is published. Leaving it absent is
 		// the established representation for modules without multiplayer support.
 		mod.multiplayer = multiplayerCapability?.support == "supported"
@@ -680,6 +682,7 @@ using System;
 
 		string jsonFilePath = SaveModule();
 		File.Copy(jsonFilePath, Path.Combine(moduleFolder, "module.bgm"), true);
+		GenerateMaterialExportThumbnails(moduleFolder);
 
 
 		//export assets
@@ -748,6 +751,7 @@ using System;
 			assetsFromGroups.Add(skinMaterialPath);
 		}
 
+		assetsFromGroups.AddRange(GetMaterialExportAssetPaths());
 		assetsFromGroups = assetsFromGroups.Distinct().ToList();
 		if (assetsFromGroups.Any())
 		{
@@ -1271,6 +1275,7 @@ using System;
 		public List<ExportedGroup> itemGroups;
 		public List<Property> moduleProperties;
 		public List<ModuleTool> tools;
+		public List<ModuleMaterialExport> materials;
 		public ExportedModuleMetadata metadata;
 		public MultiplayerFeatureContract multiplayer;
 
