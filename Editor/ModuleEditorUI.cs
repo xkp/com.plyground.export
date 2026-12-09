@@ -1246,15 +1246,16 @@ public partial class ModuleExporter
 		EditorGUILayout.Space();
 		EditorGUILayout.HelpBox("Material-only modules can be exported without item groups. If the module name is blank, the Unity project folder name is used; edit it on Overview if needed.", MessageType.Info);
 
-		GUI.enabled = !string.IsNullOrWhiteSpace(moduleName);
+		if (materialPreviewExportPending)
+			EditorGUILayout.HelpBox($"Waiting for Unity material previews ({materialPreviewPngs.Count}/{pendingMaterialPreviews.Count})...", MessageType.Info);
+		GUI.enabled = !string.IsNullOrWhiteSpace(moduleName) && !materialPreviewExportPending && !materialThumbnailRefreshPending;
 		if (GUILayout.Button("EXPORT MODULE", GUILayout.Height(52f)))
 		{
-			try
-			{
-				ExportModule();
-			}
+			try { BeginMaterialPreviewExport(); }
 			catch (Exception error)
 			{
+				StopMaterialPreviewWait();
+				materialPreviewPngs.Clear();
 				Debug.LogException(error);
 				EditorUtility.DisplayDialog("Module export failed", error.Message, "OK");
 			}

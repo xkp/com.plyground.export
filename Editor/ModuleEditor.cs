@@ -398,6 +398,15 @@ using System;
 		}
 	}
 
+	private void NormalizeModuleNameForExport()
+	{
+		moduleName = moduleName?.Trim() ?? "";
+		if (string.IsNullOrEmpty(moduleName))
+			throw new InvalidOperationException("Set a Module Name on Overview before exporting.");
+		if (moduleName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || moduleName.EndsWith(".", StringComparison.Ordinal))
+			throw new InvalidOperationException("Module Name contains characters that cannot be used in an export folder.");
+	}
+
 	public static string TranslateType(System.Type type)
 	{
 		if (type == typeof(string) || type == typeof(char))
@@ -469,6 +478,7 @@ using System;
 	private ExportedModule BuildExportedModule()
 	{
 		EnsureMaterialOnlyModuleName();
+		NormalizeModuleNameForExport();
 		ValidateMultiplayerCapabilityForExport();
 		ExportedModule mod = new ExportedModule();
 		if (string.IsNullOrEmpty(moduleId))
@@ -616,6 +626,8 @@ using System;
 	{
 		try
 		{
+			EnsureMaterialOnlyModuleName();
+			NormalizeModuleNameForExport();
 			compactFeatures.features.Clear();
 			compactFeatures.Validate();
 			string characterEditorValidation = GetCharacterEditorCatalogValidationError();
